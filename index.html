@@ -1,115 +1,470 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<title>Who Supports Proportional Representation?</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toronto’s MPs and MPPs on proportional representation</title>
 <meta name="claude:search" content="Interactive map (riding shapes or tiles) of Toronto’s 24 federal ridings and 25 provincial ridings showing each MP and MPP, their party, and whether they or their party back proportional representation. Includes a tab comparing federal and Ontario party electoral-reform policies. Similar to an electoral reform tracker or riding map.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<!--
+  HOW THIS FILE IS ORGANISED (search for the numbered headings):
+  1. STYLE        Brand colours and fonts come first. Layout styles follow.
+  2. PAGE         Header, tabs and sources text. Plain HTML, edit freely.
+  3. DATA         Parties, members and policies. This is what you will update most.
+  4. APP CODE     Draws the page. You should not need to touch it.
+  5. MAP SHAPES   Riding outlines, at the very bottom. Generated, so do not edit by hand.
+-->
+
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#faf9f6;--fg:#1d1d1b;--mut:#666;--card:#fff;--line:#d9d6cf;--y:#2e8b57;--o:#e0a526;--n:#b9b6ae;--lpc:#d33a3a;--cpc:#2b5fb4;--ndp:#e8791d;--grn:#3a9d3a}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--fg:#eeece6;--mut:#a29f96;--card:#222220;--line:#3a3935;--y:#3fae6e;--o:#d6a02a;--n:#55534e}}
-:root[data-theme="dark"]{--bg:#161615;--fg:#eeece6;--mut:#a29f96;--card:#222220;--line:#3a3935;--y:#3fae6e;--o:#d6a02a;--n:#55534e}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:1.5rem;margin:.2em 0}p.sub{color:var(--mut);margin:0 0 16px}
-.tabs,.opts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-button{font:inherit;color:inherit;cursor:pointer}
-.tab,.opt,.vw{border:1px solid var(--line);background:var(--card);padding:6px 14px;border-radius:999px}
-.tab[aria-selected=true],.opt[aria-pressed=true],.vw[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.sum{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;margin:8px 0}
-.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.scroll{overflow-x:auto;padding-bottom:6px}
-.grid{display:grid;gap:5px;min-width:600px}
-.tile{border:2px solid transparent;border-radius:8px;padding:5px 4px;min-height:66px;color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:1px}
-.tile small{font-size:.66rem;opacity:.92;line-height:1.15}.tile b{font-size:.74rem;line-height:1.15}
-.tile[aria-pressed=true]{border-color:var(--fg);outline:2px solid var(--bg);outline-offset:-4px}
-.tile.l{color:#222}
-#detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
-#detail h2{margin:0 0 2px;font-size:1.1rem}.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.78rem;color:#fff;margin-right:4px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--n);border-radius:10px;padding:12px 14px}
-.card h3{margin:0 0 4px;font-size:1rem}.card p{margin:4px 0;font-size:.9rem}
-.rid{stroke:var(--card);stroke-width:1.5;stroke-linejoin:round;cursor:pointer}.rid:hover{opacity:.82}.rid.sel{stroke:var(--fg);stroke-width:3.5}
-.src{font-size:.8rem;color:var(--mut);margin-top:22px}.src li{margin:2px 0}
-</style></head><body><main>
-<h1>Who Supports Proportional Representation?</h1>
-<p class="sub">Tap a riding to see who represents it and where they and their party stand. Positions are party platforms plus documented votes, not a survey of every member.</p>
-<div class="tabs" role="tablist"><button class="tab" role="tab" data-v="fed">Federal (MPs)</button><button class="tab" role="tab" data-v="prov">Ontario (MPPs)</button></div>
-<div id="mapview">
-<div class="opts">Colour by: <button class="opt" data-c="stance">PR stance</button><button class="opt" data-c="party">Party</button></div>
-<div class="sum" id="legend"></div>
-<div class="opts">View: <button class="vw" data-w="map">Shape map</button><button class="vw" data-w="tile">Tile map</button></div>
-<div id="svgwrap"></div>
-<div class="scroll" id="tilewrap"><div class="grid" id="grid"></div></div>
-<div id="detail"></div>
-<p class="sub" id="note"></p>
-</div>
-<div id="polview" hidden></div>
-<h2 style="font-size:1rem;margin-top:26px">Sources and caveats</h2>
-<ul class="src">
+/* =====================================================================
+   1. STYLE
+   1a. BRAND COLOURS AND FONT: change these to restyle the page
+   ===================================================================== */
+:root {
+  --brand:  #16355c;   /* header band, selected buttons */
+  --accent: #e4572e;   /* highlights: active tab, header underline */
+  --yes:    #1e8a6e;   /* map colour: party backs proportional representation */
+  --no:     #707b89;   /* map colour: no PR commitment */
+
+  /* Party colours, used when the map is coloured by party */
+  --lpc: #d33a3a;   --cpc: #2b5fb4;   --ndp: #c9600e;   --grn: #3a9d3a;
+
+  /* Page colours (light mode) */
+  --bg: #f3f5f8;   --text: #1c2733;   --muted: #5a6674;   --card: #ffffff;   --line: #d3dae3;
+
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --space: 16px;       /* base spacing unit used throughout */
+
+  padding-top: env(safe-area-inset-top, 0px);      /* keeps content clear of phone notches */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 1b. DARK MODE. Keep both blocks identical: the first follows the visitor's
+   device setting, the second applies when a host page forces dark mode. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615;  --text: #eeece6;  --muted: #a29f96;  --card: #222220;  --line: #3a3935;
+    --brand: #0f2440;  --accent: #f06a3f;  --yes: #34b08f;  --no: #59616c;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161615;  --text: #eeece6;  --muted: #a29f96;  --card: #222220;  --line: #3a3935;
+  --brand: #0f2440;  --accent: #f06a3f;  --yes: #34b08f;  --no: #59616c;
+}
+
+/* 1c. PAGE LAYOUT */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+main { max-width: 860px; margin: 0 auto; padding: calc(var(--space) * 1.5) var(--space) calc(var(--space) * 3); }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+
+/* Header band */
+.hero { background: var(--brand); color: #fff; border-bottom: 5px solid var(--accent); }
+.hero .inner { max-width: 860px; margin: 0 auto; padding: calc(var(--space) * 1.6) var(--space) calc(var(--space) * 1.4); }
+.hero .kicker { font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.hero h1 { margin: .25em 0 .4em; font-size: 1.7rem; line-height: 1.2; }
+.hero p { margin: 0; max-width: 62ch; color: #d5dfec; }
+
+/* 1d. CONTROLS (tabs and toggle buttons) */
+.tabs, .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs { margin-bottom: var(--space); }
+.controls { gap: 10px calc(var(--space) * 1.5); margin-bottom: var(--space); }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.group .label { font-size: .85rem; color: var(--muted); margin-right: 2px; }
+.tab, .toggle { padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-weight: 600; }
+.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.toggle[aria-pressed="true"] { background: var(--brand); border-color: var(--accent); color: #fff; }
+
+/* 1e. MAP AREA */
+.headline { margin: 0 0 var(--space); padding-left: 10px; border-left: 4px solid var(--accent); font-size: 1.05rem; font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px var(--space); margin-bottom: 12px; font-size: .9rem; }
+.swatch { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+#svgwrap svg { display: block; width: 100%; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.rid { stroke: var(--card); stroke-width: 1.5; stroke-linejoin: round; cursor: pointer; }
+.rid:hover { opacity: .82; }
+.rid.sel { stroke: var(--text); stroke-width: 3.5; }   /* the riding you tapped */
+.scroll { overflow-x: auto; padding-bottom: 6px; }
+#grid { display: grid; gap: 5px; min-width: 600px; }
+.tile { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 66px; padding: 5px 4px; border: 2px solid transparent; border-radius: 8px; color: #fff; text-align: center; }
+.tile small { font-size: .66rem; line-height: 1.15; opacity: .92; }
+.tile b { font-size: .74rem; line-height: 1.15; }
+.tile[aria-pressed="true"] { border-color: var(--text); outline: 2px solid var(--bg); outline-offset: -4px; }
+.note { margin: 10px 0 0; font-size: .85rem; color: var(--muted); }
+
+/* 1f. DETAIL PANEL, CHIPS AND POLICY CARDS */
+#detail { margin: var(--space) 0 0; padding: 14px var(--space); background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--accent); border-radius: 8px; }
+#detail h2 { margin: 0 0 4px; font-size: 1.1rem; }
+#detail p { margin: 8px 0 0; }
+.chip { display: inline-block; margin-right: 4px; padding: 1px 9px; border-radius: 999px; font-size: .78rem; color: #fff; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.card { padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--no); border-radius: 8px; }
+.card h3 { margin: 0 0 6px; font-size: 1rem; }
+.card p { margin: 8px 0 0; font-size: .9rem; }
+.sources { margin-top: calc(var(--space) * 2); font-size: .8rem; color: var(--muted); }
+.sources h2 { margin: 0 0 8px; font-size: 1rem; color: var(--text); }
+.sources ul { margin: 0; padding-left: 1.2em; }
+.sources li { margin: 4px 0; }
+</style>
+</head>
+
+<body>
+<!-- =====================================================================
+     2. PAGE: header, tabs, map area, sources
+     ===================================================================== -->
+<header class="hero"><div class="inner">
+  <div class="kicker">Make Every Vote Count</div>
+  <h1>Toronto’s MPs and MPPs on proportional representation</h1>
+  <p>Tap a riding to see who represents it and where they and their party stand. Positions are party platforms plus documented votes, not a survey of every member.</p>
+</div></header>
+
+<main>
+  <!-- Tabs: data-level must be "fed", "prov" or "policies" -->
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-level="fed">Federal (MPs)</button>
+    <button class="tab" role="tab" data-level="prov">Ontario (MPPs)</button>
+    <button class="tab" role="tab" data-level="policies">Party policies</button>
+  </div>
+
+  <!-- Map view (used by the Federal and Ontario tabs) -->
+  <section id="mapview">
+    <p class="headline" id="headline"></p>
+    <div class="controls">
+      <div class="group"><span class="label">Colour by</span>
+        <button class="toggle" data-colour="stance">PR stance</button>
+        <button class="toggle" data-colour="party">Party</button></div>
+      <div class="group"><span class="label">View</span>
+        <button class="toggle" data-style="map">Shape map</button>
+        <button class="toggle" data-style="tile">Tile map</button></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="svgwrap"></div>
+    <div class="scroll" id="tilewrap"><div id="grid"></div></div>
+    <div id="detail"></div>
+    <p class="note" id="note"></p>
+  </section>
+
+  <!-- Policies view (the "Party policies" tab) -->
+  <section id="polview" hidden></section>
+
+  <section class="sources">
+    <h2>Sources and caveats</h2>
+    <ul>
 <li>Federal members: 2025 federal results (Wikipedia, Elections Canada), updated for 2026 by-elections in University—Rosedale, Scarborough Southwest, Beaches—East York and Scarborough North (Dec 7, 2026).</li>
 <li>Ontario members: Legislative Assembly of Ontario current-MPP list, including the Sept 2026 Scarborough Southwest by-election.</li>
 <li>Riding shapes: Elections Canada’s 2013 boundaries (Natural Resources Canada data, via the open tienne-B/canadian-electoral-districts repository), simplified. These are the boundaries Ontario still uses for its 25 Toronto ridings.</li>
 <li>Party positions: Fair Vote Canada’s 2025 federal party review, VoteMate’s 2025 Ontario platform comparison, and Fair Vote Canada’s record of the Feb 2024 vote on Motion M-86.</li>
-<li>“No position found” means nothing public turned up in these sources. It does not mean opposition. Check each member’s own statements before using this in outreach, and re-check as MPs resign or platforms change.</li>
-</ul></main>
+<li>“No PR commitment” means no commitment to proportional representation turned up in these sources, from the member or their party. It does not mean opposition. Check each member’s own statements before using this in outreach, and re-check as MPs resign or platforms change.</li>
+    </ul>
+  </section>
+</main>
+
 <script>
-const PT={LPC:["Liberal","--lpc"],CPC:["Conservative","--cpc"],PC:["PC","--cpc"],NDP:["NDP","--ndp"],GRN:["Green","--grn"]};
-const ST={y:["Party backs PR","--y"],o:["Open to reform","--o"],n:["No position found","--n"]};
-// [riding, short label, col, row, name, party, stance, note]
-const FED=[
-["Etobicoke North","Etobicoke N.",0,0,"John Zerucelli","LPC","n"],["Humber River—Black Creek","Humber River–BC",1,0,"Judy Sgro","LPC","n"],["York Centre","York Centre",2,0,"Roman Baber","CPC","n"],["Willowdale","Willowdale",3,0,"Ali Ehsassi","LPC","n"],["Don Valley North","Don Valley N.",4,0,"Maggie Chi","LPC","n"],["Scarborough—Agincourt","Scar.–Agincourt",5,0,"Jean Yip","LPC","n"],["Scarborough North","Scar. North",6,0,"James Li","LPC","n","Won the Dec 7, 2026 by-election after Shaun Chen resigned."],
-["Etobicoke Centre","Etobicoke Ctr.",0,1,"Yvan Baker","LPC","n"],["York South—Weston—Etobicoke","York S.–Weston",1,1,"Ahmed Hussen","LPC","n"],["Eglinton—Lawrence","Eglinton–Lawrence",2,1,"Vince Gasparro","LPC","n"],["Don Valley West","Don Valley W.",3,1,"Rob Oliphant","LPC","n"],["Scarborough Centre—Don Valley East","Scar. Ctr–DV East",4,1,"Salma Zahid","LPC","o"],["Scarborough—Woburn","Scar.–Woburn",5,1,"Michael Coteau","LPC","o"],["Scarborough—Guildwood—Rouge Park","Scar. Guildwood–Rouge",6,1,"Gary Anandasangaree","LPC","n"],
-["Taiaiako'n—Parkdale—High Park","Parkdale–High Park",1,2,"Karim Bardeesy","LPC","n"],["Davenport","Davenport",2,2,"Julie Dzerowicz","LPC","o"],["Toronto—St. Paul’s","St. Paul’s",3,2,"Leslie Church","LPC","n"],["Toronto—Danforth","Danforth",4,2,"Julie Dabrusin","LPC","o"],["Beaches—East York","Beaches–E. York",5,2,"Tanveer Shahnawaz","LPC","n","Won the Aug 31, 2026 by-election after Nate Erskine-Smith resigned."],
-["Etobicoke—Lakeshore","Etobicoke Lakeshore",0,3,"James Maloney","LPC","n"],["Spadina—Harbourfront","Spadina–Harbourfront",2,3,"Chi Nguyen","LPC","n"],["University—Rosedale","Univ.–Rosedale",3,3,"Danielle Martin","LPC","n","Won the April 13, 2026 by-election after Chrystia Freeland resigned."],["Toronto Centre","Toronto Centre",4,3,"Evan Solomon","LPC","n"],["Scarborough Southwest","Scar. Southwest",5,3,"Doly Begum","LPC","n","Won the April 13, 2026 by-election. She was an Ontario NDP MPP and deputy leader until 2026 (the Ontario NDP platform backs MMP), but I found no federal statement from her on PR."]];
-const PROV=[
-["Etobicoke North","Etobicoke N.",0,0,"Doug Ford","PC","n","Premier of Ontario."],["Humber River—Black Creek","Humber River–BC",1,0,"Tom Rakocevic","NDP","y"],["York Centre","York Centre",2,0,"Michael Kerzner","PC","n"],["Willowdale","Willowdale",3,0,"Stan Cho","PC","n"],["Don Valley North","Don Valley N.",4,0,"Jonathan Tsao","LPC","o"],["Scarborough—Agincourt","Scar.–Agincourt",5,0,"Aris Babikian","PC","n"],["Scarborough North","Scar. North",6,0,"Raymond Cho","PC","n"],["Scarborough—Rouge Park","Scar.–Rouge Park",7,0,"Vijay Thanigasalam","PC","n"],
-["Etobicoke Centre","Etobicoke Ctr.",0,1,"Kinga Surma","PC","n"],["York South—Weston","York S.–Weston",1,1,"Mohamed Firin","PC","n"],["Eglinton—Lawrence","Eglinton–Lawrence",2,1,"Michelle Cooper","PC","n"],["Don Valley West","Don Valley W.",3,1,"Stephanie Bowman","LPC","o"],["Don Valley East","Don Valley E.",4,1,"Adil Shamji","LPC","o"],["Scarborough Centre","Scar. Centre",5,1,"David Smith","PC","n"],["Scarborough—Guildwood","Scar.–Guildwood",6,1,"Andrea Hazell","LPC","o"],
-["Parkdale—High Park","Parkdale–High Park",1,2,"Alexa Gilmour","NDP","y"],["Davenport","Davenport",2,2,"Marit Stiles","NDP","y","Leader of the Ontario NDP and of the Official Opposition."],["Toronto—St. Paul’s","St. Paul’s",3,2,"Stephanie Smyth","LPC","o"],["Toronto—Danforth","Danforth",4,2,"Peter Tabuns","NDP","y"],["Beaches—East York","Beaches–E. York",5,2,"Mary-Margaret McMahon","LPC","o"],
-["Etobicoke—Lakeshore","Etobicoke Lakeshore",0,3,"Lee Fairclough","LPC","o"],["Spadina—Fort York","Spadina–Fort York",2,3,"Chris Glover","NDP","y","Named as the NDP’s democratic reform critic in Fair Vote Canada’s 2025 campaign."],["University—Rosedale","Univ.–Rosedale",3,3,"Jessica Bell","NDP","y"],["Toronto Centre","Toronto Centre",4,3,"Kristyn Wong-Tam","NDP","y"],["Scarborough Southwest","Scar. Southwest",5,3,"Fatima Shaban","NDP","y","Won the Sept 3, 2026 by-election, keeping the seat for the NDP."]];
-const TXT={
-fed:{y:"",o:"Voted yes on Motion M-86 (Feb 2024), which called for a national citizens’ assembly on electoral reform. That signals openness but is not a personal endorsement of PR, and the Liberal platform makes no PR commitment.",
- nLPC:"No public stance on PR found. The 2025 Liberal platform doesn’t mention electoral reform.",nCPC:"No public stance on PR found. The 2025 Conservative platform doesn’t mention it."},
-prov:{y:"The Ontario NDP platform commits to replacing first-past-the-post with a mixed-member proportional system.",
- o:"The 2025 Ontario Liberal platform comparison lists no elections policy, but leader Bonnie Crombie backed launching a citizens’ assembly on electoral reform in 2023. That is not a PR commitment.",
- nPC:"No electoral-reform policy in the 2025 PC platform."}};
-const POL=[
-["Federal","NDP","y","0 Toronto MPs","The 2025 platform promised an independent citizens’ assembly to advise on a mixed-member proportional system in time for the next federal election."],
-["Federal","GRN","y","0 Toronto MPs","Commits to a proportional system, a citizens’ assembly to guide the change, and a voting age of 16."],
-["Federal","LPC","o","23 Toronto MPs","The 2025 platform is silent on electoral reform. Carney said a prime minister should stay neutral and that structural reforms might come after the economic crisis. A 2023 party convention backed a citizens’ assembly resolution, but the government opposed M-86 in 2024."],
-["Federal","CPC","n","1 Toronto MP","The 2025 platform doesn’t mention proportional representation."],
-["Ontario","NDP","y","8 Toronto MPPs","Replace first-past-the-post with a mixed-member proportional system."],
-["Ontario","GRN","y","0 Toronto MPPs","A binding citizens’ assembly on electoral reform, with a commitment to implement a proportional system."],
-["Ontario","LPC","o","7 Toronto MPPs","No elections policy appears in the 2025 platform comparison. The leader backed a citizens’ assembly in 2023, so this could shift."],
-["Ontario","PC","n","10 Toronto MPPs","No electoral-reform policy in the 2025 platform."]];
-const $=s=>document.querySelector(s);let view="fed",col="stance",sel=null,shp="map";
-const PH=776;const PATHS={"Beaches—East York":"M582 400L583 395L587 393L592 388L597 387L598 384L601 382L606 382L610 379L607 376L604 376L607 373L606 371L607 368L644 357L653 386L660 409L662 415L677 465L680 466L686 487L685 489L675 490L660 497L650 504L644 521L620 544L618 545L620 521L621 518L616 512L617 508L597 440L589 414L594 405L593 405L585 405L584 401Z","Davenport":"M332 430L335 428L359 420L367 447L382 443L382 445L389 443L392 453L391 454L393 459L398 475L396 475L399 485L407 510L416 542L408 542L414 565L410 564L402 561L382 548L377 544L371 537L341 495L323 470L321 462L329 460L327 457L339 453L335 438Z","Don Valley East":"M608 229L611 241L616 257L626 297L638 337L640 344L644 357L607 368L606 371L607 373L604 376L607 376L610 379L606 382L601 382L598 384L597 387L592 388L587 393L583 395L582 400L579 401L581 391L581 387L580 383L573 386L571 382L569 378L569 374L567 375L564 374L560 369L556 369L556 367L552 366L550 367L546 368L545 366L550 364L550 359L552 347L550 340L546 335L540 326L537 308L531 270L528 248L527 238L526 234L549 233L590 229Z","Don Valley North":"M462 137L528 117L556 108L567 105L572 123L585 162L601 209L608 229L590 229L549 233L526 234L509 236L496 238L480 242L478 234L470 186L468 169L465 151Z","Don Valley West":"M439 268L457 252L466 247L480 242L496 238L509 236L526 234L527 238L528 248L531 270L537 308L540 326L546 335L550 340L552 347L550 359L550 364L545 366L546 368L550 367L552 366L556 367L556 369L560 369L564 374L567 375L569 374L569 378L571 382L573 386L580 383L581 387L581 391L579 401L577 401L571 406L566 411L561 413L556 411L553 409L549 410L547 412L541 413L539 416L537 421L531 421L528 424L529 428L531 431L527 439L524 438L527 432L527 429L525 426L518 424L510 434L502 427L497 426L491 422L490 423L484 425L481 413L480 408L472 380L457 384L451 343L448 325L443 296L440 278Z","Eglinton—Lawrence":"M317 344L372 327L379 323L404 303L417 292L422 287L426 280L433 273L439 268L440 278L443 296L448 325L451 343L457 384L458 391L386 412L359 420L335 428L332 430L330 425L324 395Z","Etobicoke Centre":"M92 492L104 485L109 482L136 477L145 476L133 439L130 431L153 424L172 418L216 405L225 410L227 415L231 417L234 417L241 416L242 417L241 421L241 425L240 430L241 439L243 442L246 453L248 455L253 455L254 460L251 464L248 471L243 475L241 479L244 492L240 497L241 504L242 507L246 509L251 506L254 507L249 510L232 520L227 538L222 545L216 539L209 537L203 539L203 535L200 535L194 533L194 529L192 527L189 527L188 531L198 562L179 568L158 575L152 576L157 597L144 601L143 598L138 598L135 602L132 601L123 605L113 601L111 599L103 597L101 595L103 588L101 579L103 574L100 569L96 559L91 556L89 555L82 559L78 559L76 557L69 555L65 555L61 555L58 550L86 515L96 502Z","Etobicoke—Lakeshore":"M144 601L157 597L152 576L158 575L179 568L198 562L188 531L189 527L192 527L194 529L194 533L200 535L203 535L203 539L209 537L216 539L222 545L227 538L232 520L249 510L254 507L266 517L266 521L260 528L260 533L264 535L272 535L280 534L283 541L279 547L279 552L283 558L284 562L286 563L292 561L294 562L293 568L294 571L298 572L305 571L308 572L312 583L317 586L323 589L334 610L328 619L309 650L277 691L250 737L228 768L221 776L182 722L181 721L180 710L174 705L177 701L171 698L170 693L173 686L171 684L164 684L162 682L163 675L159 673L158 666L152 660L146 654L142 653L142 651L138 649L137 644L142 640L142 637L139 637L135 634L136 628L138 625L138 617L140 616L140 609L144 607Z","Etobicoke North":"M112 243L114 245L117 245L114 249L111 251L111 254L105 255L106 258L103 259L105 263L105 266L107 267L107 271L112 273L117 277L126 277L126 280L130 280L128 283L125 283L126 285L142 289L147 293L146 296L151 297L154 297L154 300L157 300L157 296L164 294L166 293L170 294L171 299L174 299L177 301L176 304L173 306L169 312L171 315L169 317L169 321L171 321L176 326L178 326L181 324L180 328L182 330L187 331L190 328L190 324L192 326L191 334L192 339L188 340L186 342L188 350L183 355L181 362L183 364L187 365L188 369L193 371L193 375L191 379L190 383L191 385L197 388L198 392L197 396L198 397L203 396L205 396L209 399L210 402L216 405L172 418L153 424L130 431L133 439L145 476L136 477L109 482L104 485L92 492L85 477L75 452L74 445L71 441L63 420L49 388L38 363L26 333L20 320L16 313L5 288L3 282L0 278L5 275L14 274L85 252Z","Parkdale—High Park":"M254 507L251 506L246 509L242 507L245 504L250 501L253 500L298 496L315 495L341 495L371 537L377 544L382 548L402 561L401 561L407 583L401 585L407 605L406 605L366 582L350 579L345 579L327 585L323 589L317 586L312 583L308 572L305 571L298 572L294 571L293 568L294 562L292 561L286 563L284 562L283 558L279 552L279 547L283 541L280 534L272 535L264 535L260 533L260 528L266 521L266 517Z","Toronto—St. Paul’s":"M359 420L386 412L458 391L457 384L472 380L480 408L481 413L484 425L476 427L477 430L472 432L475 436L481 441L473 444L474 447L469 448L472 459L457 468L452 470L413 481L399 485L396 475L398 475L393 459L391 454L392 453L389 443L382 445L382 443L367 447Z","Scarborough—Agincourt":"M567 105L574 102L650 78L667 128L671 134L685 181L689 192L693 206L630 226L622 228L608 229L601 209L585 162L572 123Z","Scarborough Centre":"M608 229L622 228L630 226L693 206L713 200L731 195L733 201L737 213L738 221L749 259L749 263L768 257L768 260L781 301L748 311L721 319L689 330L669 335L645 343L640 344L638 337L626 297L616 257L611 241Z","Scarborough—Guildwood":"M731 195L747 191L759 187L770 183L779 179L784 176L794 169L800 165L806 162L810 161L841 155L843 165L847 177L848 183L855 206L856 210L861 227L863 234L874 269L878 275L856 292L843 305L812 337L799 295L781 301L768 260L768 257L749 263L749 259L738 221L737 213L733 201Z","Scarborough North":"M650 78L689 65L761 42L783 35L786 41L792 44L792 47L794 50L790 53L790 57L795 61L799 61L802 65L792 70L788 71L774 78L776 83L778 85L777 89L780 98L782 100L786 113L788 117L795 122L800 128L803 133L803 137L801 144L801 147L806 162L800 165L794 169L784 176L779 179L770 183L759 187L747 191L731 195L713 200L693 206L689 192L685 181L671 134L667 128Z","Scarborough—Rouge Park":"M783 35L827 22L845 16L873 6L892 0L911 57L918 82L923 96L927 109L932 113L934 113L938 117L938 119L946 121L948 124L955 125L958 124L961 128L960 135L962 138L959 142L959 144L965 141L967 141L974 146L977 145L980 149L979 152L980 153L985 153L987 157L986 160L993 161L996 160L1000 162L972 198L961 213L942 235L939 236L930 251L926 255L918 255L892 265L887 268L878 275L874 269L863 234L861 227L856 210L855 206L848 183L847 177L843 165L841 155L810 161L806 162L801 147L801 144L803 137L803 133L800 128L795 122L788 117L786 113L782 100L780 98L777 89L778 85L776 83L774 78L788 71L792 70L802 65L799 61L795 61L790 57L790 53L794 50L792 47L792 44L786 41Z","Scarborough Southwest":"M640 344L645 343L669 335L689 330L721 319L748 311L781 301L799 295L812 337L809 341L800 354L794 382L773 409L738 429L719 441L705 460L686 487L680 466L677 465L662 415L660 409L653 386L644 357Z","Spadina—Fort York":"M402 561L410 564L414 565L408 542L416 542L444 534L448 536L473 529L486 525L489 535L490 536L495 551L499 549L500 552L509 546L552 532L555 539L532 553L552 589L561 639L539 605L516 627L510 634L500 637L486 645L475 645L468 640L465 621L453 604L445 605L443 599L424 603L408 607L407 605L401 585L407 583L401 561Z","Toronto Centre":"M532 487L536 491L542 520L552 532L509 546L500 552L499 549L495 551L490 536L489 535L486 525L491 524L487 511L482 512L476 493L482 491L493 488L494 483L499 482L499 480L512 481L516 483L520 484L528 487Z","Toronto—Danforth":"M527 439L531 431L529 428L528 424L531 421L537 421L539 416L541 413L547 412L549 410L553 409L556 411L561 413L566 411L571 406L577 401L579 401L582 400L584 401L585 405L593 405L594 405L589 414L597 440L617 508L616 512L621 518L620 521L618 545L610 549L614 603L595 603L588 615L571 638L562 644L561 639L552 589L532 553L555 539L552 532L542 520L536 491L532 487L531 483L525 478L526 475L522 469L524 467L524 465L519 459L519 457L525 453L528 447L526 441Z","University—Rosedale":"M399 485L413 481L452 470L457 468L472 459L469 448L474 447L473 444L481 441L475 436L472 432L477 430L476 427L484 425L490 423L491 422L497 426L502 427L510 434L518 424L525 426L527 429L527 432L524 438L527 439L526 441L528 447L525 453L519 457L519 459L524 465L524 467L522 469L526 475L525 478L531 483L532 487L528 487L520 484L516 483L512 481L499 480L499 482L494 483L493 488L482 491L476 493L482 512L487 511L491 524L486 525L473 529L448 536L444 534L416 542L407 510Z","Willowdale":"M368 166L417 151L434 146L462 137L465 151L468 169L470 186L478 234L480 242L466 247L457 252L439 268L433 273L428 273L426 272L424 276L421 278L417 279L412 278L410 273L401 266L401 263L398 258L391 258L388 254L383 253L383 249L379 247L376 231L366 177L369 171Z","York Centre":"M276 194L288 190L322 179L335 176L368 166L369 171L366 177L376 231L379 247L383 249L383 253L388 254L391 258L398 258L401 263L401 266L410 273L412 278L417 279L421 278L424 276L426 272L428 273L433 273L426 280L422 287L417 292L404 303L379 323L372 327L317 344L282 355L261 361L250 362L245 332L242 314L240 305L245 305L271 297L269 295L269 288L261 284L256 280L259 279L270 276L275 272L281 269L285 273L287 272L282 239L275 204L276 198Z","York South—Weston":"M193 375L214 368L218 367L250 362L261 361L282 355L317 344L324 395L330 425L332 430L335 438L339 453L327 457L329 460L321 462L323 470L341 495L315 495L298 496L253 500L250 501L245 504L242 507L241 504L240 497L244 492L241 479L243 475L248 471L251 464L254 460L253 455L248 455L246 453L243 442L241 439L240 430L241 425L241 421L242 417L241 416L234 417L231 417L227 415L225 410L216 405L210 402L209 399L205 396L203 396L198 397L197 396L198 392L197 388L191 385L190 383L191 379Z","Humber River—Black Creek":"M112 243L123 239L143 233L199 218L221 211L224 210L233 208L276 194L276 198L275 204L282 239L287 272L285 273L281 269L275 272L270 276L259 279L256 280L261 284L269 288L269 295L271 297L245 305L240 305L242 314L245 332L250 362L218 367L214 368L193 375L193 371L188 369L187 365L183 364L181 362L183 355L188 350L186 342L188 340L192 339L191 334L192 326L190 324L190 328L187 331L182 330L180 328L181 324L178 326L176 326L171 321L169 321L169 317L171 315L169 312L173 306L176 304L177 301L174 299L171 299L170 294L166 293L164 294L157 296L157 300L154 300L154 297L151 297L146 296L147 293L142 289L126 285L125 283L128 283L130 280L126 280L126 277L117 277L112 273L107 271L107 267L105 266L105 263L103 259L106 258L105 255L111 254L111 251L114 249L117 245L114 245Z","Scarborough Centre—Don Valley East":"M622 228L630 226L693 206L713 200L731 195L733 201L737 213L738 221L749 259L749 263L768 257L768 260L781 301L748 311L721 319L689 330L669 335L645 343L640 344L644 357L607 368L606 371L607 373L604 376L607 376L610 379L606 382L601 382L598 384L597 387L592 388L587 393L583 395L582 400L579 401L581 391L581 387L580 383L573 386L571 382L569 378L569 374L567 375L564 374L560 369L556 369L556 367L552 366L550 367L546 368L545 366L550 364L550 359L552 347L550 340L546 335L540 326L537 308L531 270L528 248L527 238L526 234L549 233L590 229L608 229Z"};
-const ALIAS={"Scarborough—Woburn":"Scarborough—Guildwood","Scarborough—Guildwood—Rouge Park":"Scarborough—Rouge Park","Spadina—Harbourfront":"Spadina—Fort York","Taiaiako'n—Parkdale—High Park":"Parkdale—High Park","York South—Weston—Etobicoke":"York South—Weston"};
-const NOTE={fed:"Federal shapes are approximate. They reuse the 2013 outlines: Scarborough Centre and Don Valley East are merged, and Woburn, Guildwood—Rouge Park, Spadina—Harbourfront and Parkdale—High Park use their closest old shapes. The official 2023 borders differ slightly, notably around Victoria Park Avenue.",prov:"Shapes are Ontario’s 25 Toronto ridings, which still use the 2013 federal boundaries."};
-const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
-function stance(d){return view==="fed"?(d[6]==="o"?TXT.fed.o:TXT.fed["n"+d[5]]):d[6]==="y"?TXT.prov.y:d[6]==="o"?TXT.prov.o:TXT.prov.nPC}
-function render(){
- document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
- $("#mapview").hidden=view==="pol";$("#polview").hidden=view!=="pol";
- if(view==="pol"){$("#polview").innerHTML='<div class="cards">'+POL.map(p=>`<div class="card" style="border-left-color:var(${ST[p[2]][1]})"><h3>${p[0]} ${PT[p[1]][0]}</h3><span class="chip" style="background:var(${PT[p[1]][1]})">${p[3]}</span><span class="chip" style="background:var(${ST[p[2]][1]})">${ST[p[2]][0]}</span><p>${p[4]}</p></div>`).join("")+'</div>';return}
- document.querySelectorAll(".opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===col));
- const D=view==="fed"?FED:PROV;
- const cnt=k=>D.filter(d=>d[6]===k).length;
- $("#legend").innerHTML=col==="stance"?Object.keys(ST).map(k=>`<span><i class="sw" style="background:var(${ST[k][1]})"></i>${ST[k][0]} (${cnt(k)})</span>`).join(""):Object.keys(PT).map(k=>{const n=D.filter(d=>d[5]===k).length;return n?`<span><i class="sw" style="background:var(${PT[k][1]})"></i>${PT[k][0]} (${n})</span>`:""}).join("");
- const cols=view==="fed"?7:8;
- document.querySelectorAll(".vw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===shp));
- $("#svgwrap").hidden=shp!=="map";$("#tilewrap").hidden=shp!=="tile";
- $("#note").textContent=shp==="map"?NOTE[view]:"Tiles are placed roughly west to east and north to south. They are not to scale and do not show real boundaries.";
- if(shp==="map"){const pc=d=>col==="stance"?ST[d[6]][1]:PT[d[5]][1];const order=D.map((_,i)=>i).sort((a,b)=>(a===sel)-(b===sel));
-  $("#svgwrap").innerHTML=`<svg viewBox="0 0 1000 ${PH}" role="img" aria-label="Map of Toronto ridings" style="width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:10px">`+order.map(i=>{const d=D[i];return `<path class="rid${i===sel?" sel":""}" data-i="${i}" d="${PATHS[ALIAS[d[0]]||d[0]]}" style="fill:var(${pc(d)})"><title>${d[0]}: ${d[4]} (${PT[d[5]][0]})</title></path>`}).join("")+"</svg>";
-  document.querySelectorAll(".rid").forEach(t=>t.onclick=()=>{sel=+t.dataset.i;render()});}$("#grid").style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
- $("#grid").innerHTML=D.map((d,i)=>{const c=col==="stance"?ST[d[6]][1]:PT[d[5]][1];return `<button class="tile${col==="stance"&&d[6]!=="n"?"":""}" data-i="${i}" aria-pressed="${sel===i}" style="grid-column:${d[2]+1};grid-row:${d[3]+1};background:var(${c})"><small>${d[1]}</small><b>${d[4].split(" ").slice(-1)}</b></button>`}).join("");
- document.querySelectorAll(".tile").forEach(t=>t.onclick=()=>{sel=+t.dataset.i;render()});
- const d=sel===null?null:D[sel];
- $("#detail").innerHTML=d?`<h2>${d[4]}</h2><div><span class="chip" style="background:var(${PT[d[5]][1]})">${PT[d[5]][0]}</span><span class="chip" style="background:var(${ST[d[6]][1]})">${ST[d[6]][0]}</span> ${view==="fed"?"MP":"MPP"} for ${d[0]}</div><p>${stance(d)}</p>${d[7]?`<p><em>${d[7]}</em></p>`:""}`:`<span style="color:var(--mut)">Select a riding on the map.</span>`;
+/* =====================================================================
+   3. DATA: edit here to update members, parties and policies
+   ===================================================================== */
+
+// 3a. PARTIES. The key (LPC, NDP...) is what members and policies refer to.
+//     colour is the CSS variable from section 1a.
+const PARTIES = {
+  LPC: { label: "Liberal",      colour: "--lpc" },
+  CPC: { label: "Conservative", colour: "--cpc" },
+  PC:  { label: "PC",           colour: "--cpc" },
+  NDP: { label: "NDP",          colour: "--ndp" },
+  GRN: { label: "Green",        colour: "--grn" },
+};
+
+// 3b. STANCE LABELS (shown in chips and the legend)
+const STANCES = {
+  yes: { label: "Party backs PR",   colour: "--yes" },
+  no:  { label: "No PR commitment", colour: "--no"  },
+};
+
+// 3c. PARTY POLICIES
+//     backsPR  true marks every member of that party as "Party backs PR" on the map
+//     summary  text on the Party policies tab
+//     detail   (optional) text in a member's detail panel; falls back to summary
+//     Member counts on the Party policies tab are worked out automatically.
+const POLICIES = [
+  {
+    level: "fed", party: "NDP", backsPR: true,
+    summary: "The 2025 platform promised an independent citizens’ assembly to advise on a mixed-member proportional system in time for the next federal election.",
+  },
+  {
+    level: "fed", party: "GRN", backsPR: true,
+    summary: "Commits to a proportional system, a citizens’ assembly to guide the change, and a voting age of 16.",
+  },
+  {
+    level: "fed", party: "LPC", backsPR: false,
+    summary: "The 2025 platform is silent on electoral reform. Carney said a prime minister should stay neutral and that structural reforms might come after the economic crisis. A 2023 party convention backed a citizens’ assembly resolution, but the government opposed M-86 in 2024.",
+    detail: "The 2025 Liberal platform makes no commitment on electoral reform or PR.",
+  },
+  {
+    level: "fed", party: "CPC", backsPR: false,
+    summary: "The 2025 platform doesn’t mention proportional representation.",
+    detail: "The 2025 Conservative platform makes no commitment on electoral reform or PR.",
+  },
+  {
+    level: "prov", party: "NDP", backsPR: true,
+    summary: "Replace first-past-the-post with a mixed-member proportional system.",
+    detail: "The Ontario NDP platform commits to replacing first-past-the-post with a mixed-member proportional system.",
+  },
+  {
+    level: "prov", party: "GRN", backsPR: true,
+    summary: "A binding citizens’ assembly on electoral reform, with a commitment to implement a proportional system.",
+  },
+  {
+    level: "prov", party: "LPC", backsPR: false,
+    summary: "No elections policy appears in the 2025 platform comparison. The leader backed a citizens’ assembly in 2023, so this could shift.",
+    detail: "No elections policy appears in the 2025 Ontario Liberal platform comparison. Leader Bonnie Crombie backed launching a citizens’ assembly on electoral reform in 2023, which is not a commitment to PR.",
+  },
+  {
+    level: "prov", party: "PC", backsPR: false,
+    summary: "No electoral-reform policy in the 2025 platform.",
+    detail: "No electoral-reform policy in the 2025 PC platform.",
+  },
+];
+
+// 3d. MEMBERS. One line per riding. Fields:
+//     riding   official riding name
+//     short    short label used on the tile map
+//     col,row  position on the tile map (0 = left / top)
+//     name     member's name
+//     party    key from PARTIES above
+//     note     (optional) extra line shown in the detail panel
+//     shape    (optional) which outline to draw, if it differs from the riding name
+//     After a by-election or resignation, change the name, party and note.
+
+// Federal: 24 Toronto ridings (2023 boundaries)
+const FED = [
+  // tile-map row 0
+  { riding: "Etobicoke North", short: "Etobicoke N.", col: 0, row: 0, name: "John Zerucelli", party: "LPC" },
+  { riding: "Humber River—Black Creek", short: "Humber River–BC", col: 1, row: 0, name: "Judy Sgro", party: "LPC" },
+  { riding: "York Centre", short: "York Centre", col: 2, row: 0, name: "Roman Baber", party: "CPC" },
+  { riding: "Willowdale", short: "Willowdale", col: 3, row: 0, name: "Ali Ehsassi", party: "LPC" },
+  { riding: "Don Valley North", short: "Don Valley N.", col: 4, row: 0, name: "Maggie Chi", party: "LPC" },
+  { riding: "Scarborough—Agincourt", short: "Scar.–Agincourt", col: 5, row: 0, name: "Jean Yip", party: "LPC" },
+  { riding: "Scarborough North", short: "Scar. North", col: 6, row: 0, name: "James Li", party: "LPC",
+    note: "Won the Dec 7, 2026 by-election after Shaun Chen resigned." },
+
+  // tile-map row 1
+  { riding: "Etobicoke Centre", short: "Etobicoke Ctr.", col: 0, row: 1, name: "Yvan Baker", party: "LPC" },
+  { riding: "York South—Weston—Etobicoke", short: "York S.–Weston", col: 1, row: 1, name: "Ahmed Hussen", party: "LPC", shape: "York South—Weston" },
+  { riding: "Eglinton—Lawrence", short: "Eglinton–Lawrence", col: 2, row: 1, name: "Vince Gasparro", party: "LPC" },
+  { riding: "Don Valley West", short: "Don Valley W.", col: 3, row: 1, name: "Rob Oliphant", party: "LPC" },
+  { riding: "Scarborough Centre—Don Valley East", short: "Scar. Ctr–DV East", col: 4, row: 1, name: "Salma Zahid", party: "LPC",
+    note: "Voted yes on Motion M-86 (Feb 2024), which called for a national citizens’ assembly on electoral reform. That vote is not a commitment to PR, and the Liberal platform makes none." },
+  { riding: "Scarborough—Woburn", short: "Scar.–Woburn", col: 5, row: 1, name: "Michael Coteau", party: "LPC", shape: "Scarborough—Guildwood",
+    note: "Voted yes on Motion M-86 (Feb 2024), which called for a national citizens’ assembly on electoral reform. That vote is not a commitment to PR, and the Liberal platform makes none." },
+  { riding: "Scarborough—Guildwood—Rouge Park", short: "Scar. Guildwood–Rouge", col: 6, row: 1, name: "Gary Anandasangaree", party: "LPC", shape: "Scarborough—Rouge Park" },
+
+  // tile-map row 2
+  { riding: "Taiaiako'n—Parkdale—High Park", short: "Parkdale–High Park", col: 1, row: 2, name: "Karim Bardeesy", party: "LPC", shape: "Parkdale—High Park" },
+  { riding: "Davenport", short: "Davenport", col: 2, row: 2, name: "Julie Dzerowicz", party: "LPC",
+    note: "Voted yes on Motion M-86 (Feb 2024), which called for a national citizens’ assembly on electoral reform. That vote is not a commitment to PR, and the Liberal platform makes none." },
+  { riding: "Toronto—St. Paul’s", short: "St. Paul’s", col: 3, row: 2, name: "Leslie Church", party: "LPC" },
+  { riding: "Toronto—Danforth", short: "Danforth", col: 4, row: 2, name: "Julie Dabrusin", party: "LPC",
+    note: "Voted yes on Motion M-86 (Feb 2024), which called for a national citizens’ assembly on electoral reform. That vote is not a commitment to PR, and the Liberal platform makes none." },
+  { riding: "Beaches—East York", short: "Beaches–E. York", col: 5, row: 2, name: "Tanveer Shahnawaz", party: "LPC",
+    note: "Won the Aug 31, 2026 by-election after Nate Erskine-Smith resigned." },
+
+  // tile-map row 3
+  { riding: "Etobicoke—Lakeshore", short: "Etobicoke Lakeshore", col: 0, row: 3, name: "James Maloney", party: "LPC" },
+  { riding: "Spadina—Harbourfront", short: "Spadina–Harbourfront", col: 2, row: 3, name: "Chi Nguyen", party: "LPC", shape: "Spadina—Fort York" },
+  { riding: "University—Rosedale", short: "Univ.–Rosedale", col: 3, row: 3, name: "Danielle Martin", party: "LPC",
+    note: "Won the April 13, 2026 by-election after Chrystia Freeland resigned." },
+  { riding: "Toronto Centre", short: "Toronto Centre", col: 4, row: 3, name: "Evan Solomon", party: "LPC" },
+  { riding: "Scarborough Southwest", short: "Scar. Southwest", col: 5, row: 3, name: "Doly Begum", party: "LPC",
+    note: "Won the April 13, 2026 by-election. She was an Ontario NDP MPP and deputy leader until 2026 (the Ontario NDP platform backs MMP), but I found no federal statement from her on PR." },
+];
+
+// Ontario: 25 Toronto ridings
+const PROV = [
+  // tile-map row 0
+  { riding: "Etobicoke North", short: "Etobicoke N.", col: 0, row: 0, name: "Doug Ford", party: "PC",
+    note: "Premier of Ontario." },
+  { riding: "Humber River—Black Creek", short: "Humber River–BC", col: 1, row: 0, name: "Tom Rakocevic", party: "NDP" },
+  { riding: "York Centre", short: "York Centre", col: 2, row: 0, name: "Michael Kerzner", party: "PC" },
+  { riding: "Willowdale", short: "Willowdale", col: 3, row: 0, name: "Stan Cho", party: "PC" },
+  { riding: "Don Valley North", short: "Don Valley N.", col: 4, row: 0, name: "Jonathan Tsao", party: "LPC" },
+  { riding: "Scarborough—Agincourt", short: "Scar.–Agincourt", col: 5, row: 0, name: "Aris Babikian", party: "PC" },
+  { riding: "Scarborough North", short: "Scar. North", col: 6, row: 0, name: "Raymond Cho", party: "PC" },
+  { riding: "Scarborough—Rouge Park", short: "Scar.–Rouge Park", col: 7, row: 0, name: "Vijay Thanigasalam", party: "PC" },
+
+  // tile-map row 1
+  { riding: "Etobicoke Centre", short: "Etobicoke Ctr.", col: 0, row: 1, name: "Kinga Surma", party: "PC" },
+  { riding: "York South—Weston", short: "York S.–Weston", col: 1, row: 1, name: "Mohamed Firin", party: "PC" },
+  { riding: "Eglinton—Lawrence", short: "Eglinton–Lawrence", col: 2, row: 1, name: "Michelle Cooper", party: "PC" },
+  { riding: "Don Valley West", short: "Don Valley W.", col: 3, row: 1, name: "Stephanie Bowman", party: "LPC" },
+  { riding: "Don Valley East", short: "Don Valley E.", col: 4, row: 1, name: "Adil Shamji", party: "LPC" },
+  { riding: "Scarborough Centre", short: "Scar. Centre", col: 5, row: 1, name: "David Smith", party: "PC" },
+  { riding: "Scarborough—Guildwood", short: "Scar.–Guildwood", col: 6, row: 1, name: "Andrea Hazell", party: "LPC" },
+
+  // tile-map row 2
+  { riding: "Parkdale—High Park", short: "Parkdale–High Park", col: 1, row: 2, name: "Alexa Gilmour", party: "NDP" },
+  { riding: "Davenport", short: "Davenport", col: 2, row: 2, name: "Marit Stiles", party: "NDP",
+    note: "Leader of the Ontario NDP and of the Official Opposition." },
+  { riding: "Toronto—St. Paul’s", short: "St. Paul’s", col: 3, row: 2, name: "Stephanie Smyth", party: "LPC" },
+  { riding: "Toronto—Danforth", short: "Danforth", col: 4, row: 2, name: "Peter Tabuns", party: "NDP" },
+  { riding: "Beaches—East York", short: "Beaches–E. York", col: 5, row: 2, name: "Mary-Margaret McMahon", party: "LPC" },
+
+  // tile-map row 3
+  { riding: "Etobicoke—Lakeshore", short: "Etobicoke Lakeshore", col: 0, row: 3, name: "Lee Fairclough", party: "LPC" },
+  { riding: "Spadina—Fort York", short: "Spadina–Fort York", col: 2, row: 3, name: "Chris Glover", party: "NDP",
+    note: "Named as the NDP’s democratic reform critic in Fair Vote Canada’s 2025 campaign." },
+  { riding: "University—Rosedale", short: "Univ.–Rosedale", col: 3, row: 3, name: "Jessica Bell", party: "NDP" },
+  { riding: "Toronto Centre", short: "Toronto Centre", col: 4, row: 3, name: "Kristyn Wong-Tam", party: "NDP" },
+  { riding: "Scarborough Southwest", short: "Scar. Southwest", col: 5, row: 3, name: "Fatima Shaban", party: "NDP",
+    note: "Won the Sept 3, 2026 by-election, keeping the seat for the NDP." },
+];
+
+/* =====================================================================
+   4. APP CODE: draws the page. No need to edit below this line.
+   ===================================================================== */
+const LEVELS = {
+  fed:  { members: FED,  noun: "MP",  label: "Federal",
+          mapNote: "Federal shapes are approximate. They reuse the 2013 outlines: Scarborough Centre and Don Valley East are merged, and Woburn, Guildwood—Rouge Park, Spadina—Harbourfront and Parkdale—High Park use their closest old shapes. The official 2023 borders differ slightly, notably around Victoria Park Avenue." },
+  prov: { members: PROV, noun: "MPP", label: "Ontario",
+          mapNote: "Shapes are Ontario’s 25 Toronto ridings, which still use the 2013 federal boundaries." },
+};
+const TILE_NOTE = "Tiles are placed roughly west to east and north to south. They are not to scale and do not show real boundaries.";
+
+let level = "fed";          // "fed", "prov" or "policies"
+let colourBy = "stance";    // "stance" or "party"
+let mapStyle = "map";       // "map" or "tile"
+let selected = null;        // index of the tapped riding
+
+for (const [key, L] of Object.entries(LEVELS)) L.members.forEach(m => (m.level = key));
+
+const $  = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+const policyFor = m => POLICIES.find(p => p.level === m.level && p.party === m.party);
+const stanceOf  = m => (policyFor(m)?.backsPR ? STANCES.yes : STANCES.no);
+const colourOf  = m => (colourBy === "stance" ? stanceOf(m).colour : PARTIES[m.party].colour);
+const chip      = (text, cssVar) => `<span class="chip" style="background:var(${cssVar})">${text}</span>`;
+const swatch    = (text, cssVar, n) => `<span><i class="swatch" style="background:var(${cssVar})"></i>${text} (${n})</span>`;
+const select    = i => { selected = i; render(); };
+
+function render() {
+  $$(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.level === level));
+  const showPolicies = level === "policies";
+  $("#mapview").hidden = showPolicies;
+  $("#polview").hidden = !showPolicies;
+  if (showPolicies) return renderPolicies();
+  $$("[data-colour]").forEach(b => b.setAttribute("aria-pressed", b.dataset.colour === colourBy));
+  $$("[data-style]").forEach(b => b.setAttribute("aria-pressed", b.dataset.style === mapStyle));
+  const L = LEVELS[level];
+  renderHeadline(L);
+  renderLegend(L.members);
+  $("#svgwrap").hidden = mapStyle !== "map";
+  $("#tilewrap").hidden = mapStyle !== "tile";
+  mapStyle === "map" ? renderShapes(L.members) : renderTiles(L.members);
+  $("#note").textContent = mapStyle === "map" ? L.mapNote : TILE_NOTE;
+  renderDetail(L.members);
 }
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view=b.dataset.v;sel=null;render()});
-document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{col=b.dataset.c;render()});
-document.querySelectorAll(".vw").forEach(b=>b.onclick=()=>{shp=b.dataset.w;render()});
-render();
-</script></body></html>
+
+function renderHeadline(L) {
+  const n = L.members.filter(m => stanceOf(m) === STANCES.yes).length;
+  $("#headline").textContent =
+    `${n} of ${L.members.length} Toronto ${L.noun}s belong to a party whose platform backs proportional representation.`;
+}
+
+function renderLegend(list) {
+  $("#legend").innerHTML = colourBy === "stance"
+    ? Object.values(STANCES).map(s => swatch(s.label, s.colour, list.filter(m => stanceOf(m) === s).length)).join("")
+    : Object.entries(PARTIES).map(([key, p]) => {
+        const n = list.filter(m => m.party === key).length;
+        return n ? swatch(p.label, p.colour, n) : "";
+      }).join("");
+}
+
+function renderShapes(list) {
+  // The selected riding is drawn last so its outline sits on top of its neighbours.
+  const order = list.map((_, i) => i).sort((a, b) => (a === selected) - (b === selected));
+  $("#svgwrap").innerHTML =
+    `<svg viewBox="0 0 1000 ${MAP_HEIGHT}" role="img" aria-label="Map of Toronto ridings">` +
+    order.map(i => {
+      const m = list[i];
+      return `<path class="rid${i === selected ? " sel" : ""}" data-i="${i}" d="${PATHS[m.shape || m.riding]}" style="fill:var(${colourOf(m)})">` +
+             `<title>${m.riding}: ${m.name} (${PARTIES[m.party].label})</title></path>`;
+    }).join("") + "</svg>";
+  $$(".rid").forEach(p => (p.onclick = () => select(+p.dataset.i)));
+}
+
+function renderTiles(list) {
+  const cols = Math.max(...list.map(m => m.col)) + 1;
+  $("#grid").style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  $("#grid").innerHTML = list.map((m, i) =>
+    `<button class="tile" data-i="${i}" aria-pressed="${i === selected}" ` +
+    `style="grid-column:${m.col + 1};grid-row:${m.row + 1};background:var(${colourOf(m)})">` +
+    `<small>${m.short}</small><b>${m.name.split(" ").pop()}</b></button>`).join("");
+  $$(".tile").forEach(t => (t.onclick = () => select(+t.dataset.i)));
+}
+
+function renderDetail(list) {
+  const m = list[selected];
+  if (!m) { $("#detail").innerHTML = `<span class="muted">Select a riding on the map.</span>`; return; }
+  const policy = policyFor(m), stance = stanceOf(m), party = PARTIES[m.party];
+  $("#detail").innerHTML =
+    `<h2>${m.name}</h2>` +
+    `<div>${chip(party.label, party.colour)}${chip(stance.label, stance.colour)} ${LEVELS[m.level].noun} for ${m.riding}</div>` +
+    `<p>${policy ? policy.detail || policy.summary : "No policy entered for this party yet."}</p>` +
+    (m.note ? `<p><em>${m.note}</em></p>` : "");
+}
+
+function renderPolicies() {
+  $("#polview").innerHTML = `<div class="cards">` + POLICIES.map(p => {
+    const L = LEVELS[p.level], party = PARTIES[p.party], stance = p.backsPR ? STANCES.yes : STANCES.no;
+    const n = L.members.filter(m => m.party === p.party).length;
+    return `<div class="card" style="border-left-color:var(${stance.colour})"><h3>${L.label} ${party.label}</h3>` +
+           chip(`${n} Toronto ${L.noun}${n === 1 ? "" : "s"}`, party.colour) + chip(stance.label, stance.colour) +
+           `<p>${p.summary}</p></div>`;
+  }).join("") + `</div>`;
+}
+
+// Wire up the buttons, then draw
+$$(".tab").forEach(b => (b.onclick = () => { level = b.dataset.level; selected = null; render(); }));
+$$("[data-colour]").forEach(b => (b.onclick = () => { colourBy = b.dataset.colour; render(); }));
+$$("[data-style]").forEach(b => (b.onclick = () => { mapStyle = b.dataset.style; render(); }));
+window.addEventListener("DOMContentLoaded", render);   // waits for the map shapes below to load
+</script>
+
+<!-- =====================================================================
+     5. MAP SHAPES: generated from Elections Canada 2013 boundaries and
+     simplified. Do not edit by hand. Each line is one riding outline.
+     The federal view reuses these (see the "shape" field in the FED list).
+     ===================================================================== -->
+<script>
+const MAP_HEIGHT = 776;
+const PATHS = {
+  "Beaches—East York": "M582 400L583 395L587 393L592 388L597 387L598 384L601 382L606 382L610 379L607 376L604 376L607 373L606 371L607 368L644 357L653 386L660 409L662 415L677 465L680 466L686 487L685 489L675 490L660 497L650 504L644 521L620 544L618 545L620 521L621 518L616 512L617 508L597 440L589 414L594 405L593 405L585 405L584 401Z",
+  "Davenport": "M332 430L335 428L359 420L367 447L382 443L382 445L389 443L392 453L391 454L393 459L398 475L396 475L399 485L407 510L416 542L408 542L414 565L410 564L402 561L382 548L377 544L371 537L341 495L323 470L321 462L329 460L327 457L339 453L335 438Z",
+  "Don Valley East": "M608 229L611 241L616 257L626 297L638 337L640 344L644 357L607 368L606 371L607 373L604 376L607 376L610 379L606 382L601 382L598 384L597 387L592 388L587 393L583 395L582 400L579 401L581 391L581 387L580 383L573 386L571 382L569 378L569 374L567 375L564 374L560 369L556 369L556 367L552 366L550 367L546 368L545 366L550 364L550 359L552 347L550 340L546 335L540 326L537 308L531 270L528 248L527 238L526 234L549 233L590 229Z",
+  "Don Valley North": "M462 137L528 117L556 108L567 105L572 123L585 162L601 209L608 229L590 229L549 233L526 234L509 236L496 238L480 242L478 234L470 186L468 169L465 151Z",
+  "Don Valley West": "M439 268L457 252L466 247L480 242L496 238L509 236L526 234L527 238L528 248L531 270L537 308L540 326L546 335L550 340L552 347L550 359L550 364L545 366L546 368L550 367L552 366L556 367L556 369L560 369L564 374L567 375L569 374L569 378L571 382L573 386L580 383L581 387L581 391L579 401L577 401L571 406L566 411L561 413L556 411L553 409L549 410L547 412L541 413L539 416L537 421L531 421L528 424L529 428L531 431L527 439L524 438L527 432L527 429L525 426L518 424L510 434L502 427L497 426L491 422L490 423L484 425L481 413L480 408L472 380L457 384L451 343L448 325L443 296L440 278Z",
+  "Eglinton—Lawrence": "M317 344L372 327L379 323L404 303L417 292L422 287L426 280L433 273L439 268L440 278L443 296L448 325L451 343L457 384L458 391L386 412L359 420L335 428L332 430L330 425L324 395Z",
+  "Etobicoke Centre": "M92 492L104 485L109 482L136 477L145 476L133 439L130 431L153 424L172 418L216 405L225 410L227 415L231 417L234 417L241 416L242 417L241 421L241 425L240 430L241 439L243 442L246 453L248 455L253 455L254 460L251 464L248 471L243 475L241 479L244 492L240 497L241 504L242 507L246 509L251 506L254 507L249 510L232 520L227 538L222 545L216 539L209 537L203 539L203 535L200 535L194 533L194 529L192 527L189 527L188 531L198 562L179 568L158 575L152 576L157 597L144 601L143 598L138 598L135 602L132 601L123 605L113 601L111 599L103 597L101 595L103 588L101 579L103 574L100 569L96 559L91 556L89 555L82 559L78 559L76 557L69 555L65 555L61 555L58 550L86 515L96 502Z",
+  "Etobicoke—Lakeshore": "M144 601L157 597L152 576L158 575L179 568L198 562L188 531L189 527L192 527L194 529L194 533L200 535L203 535L203 539L209 537L216 539L222 545L227 538L232 520L249 510L254 507L266 517L266 521L260 528L260 533L264 535L272 535L280 534L283 541L279 547L279 552L283 558L284 562L286 563L292 561L294 562L293 568L294 571L298 572L305 571L308 572L312 583L317 586L323 589L334 610L328 619L309 650L277 691L250 737L228 768L221 776L182 722L181 721L180 710L174 705L177 701L171 698L170 693L173 686L171 684L164 684L162 682L163 675L159 673L158 666L152 660L146 654L142 653L142 651L138 649L137 644L142 640L142 637L139 637L135 634L136 628L138 625L138 617L140 616L140 609L144 607Z",
+  "Etobicoke North": "M112 243L114 245L117 245L114 249L111 251L111 254L105 255L106 258L103 259L105 263L105 266L107 267L107 271L112 273L117 277L126 277L126 280L130 280L128 283L125 283L126 285L142 289L147 293L146 296L151 297L154 297L154 300L157 300L157 296L164 294L166 293L170 294L171 299L174 299L177 301L176 304L173 306L169 312L171 315L169 317L169 321L171 321L176 326L178 326L181 324L180 328L182 330L187 331L190 328L190 324L192 326L191 334L192 339L188 340L186 342L188 350L183 355L181 362L183 364L187 365L188 369L193 371L193 375L191 379L190 383L191 385L197 388L198 392L197 396L198 397L203 396L205 396L209 399L210 402L216 405L172 418L153 424L130 431L133 439L145 476L136 477L109 482L104 485L92 492L85 477L75 452L74 445L71 441L63 420L49 388L38 363L26 333L20 320L16 313L5 288L3 282L0 278L5 275L14 274L85 252Z",
+  "Parkdale—High Park": "M254 507L251 506L246 509L242 507L245 504L250 501L253 500L298 496L315 495L341 495L371 537L377 544L382 548L402 561L401 561L407 583L401 585L407 605L406 605L366 582L350 579L345 579L327 585L323 589L317 586L312 583L308 572L305 571L298 572L294 571L293 568L294 562L292 561L286 563L284 562L283 558L279 552L279 547L283 541L280 534L272 535L264 535L260 533L260 528L266 521L266 517Z",
+  "Toronto—St. Paul’s": "M359 420L386 412L458 391L457 384L472 380L480 408L481 413L484 425L476 427L477 430L472 432L475 436L481 441L473 444L474 447L469 448L472 459L457 468L452 470L413 481L399 485L396 475L398 475L393 459L391 454L392 453L389 443L382 445L382 443L367 447Z",
+  "Scarborough—Agincourt": "M567 105L574 102L650 78L667 128L671 134L685 181L689 192L693 206L630 226L622 228L608 229L601 209L585 162L572 123Z",
+  "Scarborough Centre": "M608 229L622 228L630 226L693 206L713 200L731 195L733 201L737 213L738 221L749 259L749 263L768 257L768 260L781 301L748 311L721 319L689 330L669 335L645 343L640 344L638 337L626 297L616 257L611 241Z",
+  "Scarborough—Guildwood": "M731 195L747 191L759 187L770 183L779 179L784 176L794 169L800 165L806 162L810 161L841 155L843 165L847 177L848 183L855 206L856 210L861 227L863 234L874 269L878 275L856 292L843 305L812 337L799 295L781 301L768 260L768 257L749 263L749 259L738 221L737 213L733 201Z",
+  "Scarborough North": "M650 78L689 65L761 42L783 35L786 41L792 44L792 47L794 50L790 53L790 57L795 61L799 61L802 65L792 70L788 71L774 78L776 83L778 85L777 89L780 98L782 100L786 113L788 117L795 122L800 128L803 133L803 137L801 144L801 147L806 162L800 165L794 169L784 176L779 179L770 183L759 187L747 191L731 195L713 200L693 206L689 192L685 181L671 134L667 128Z",
+  "Scarborough—Rouge Park": "M783 35L827 22L845 16L873 6L892 0L911 57L918 82L923 96L927 109L932 113L934 113L938 117L938 119L946 121L948 124L955 125L958 124L961 128L960 135L962 138L959 142L959 144L965 141L967 141L974 146L977 145L980 149L979 152L980 153L985 153L987 157L986 160L993 161L996 160L1000 162L972 198L961 213L942 235L939 236L930 251L926 255L918 255L892 265L887 268L878 275L874 269L863 234L861 227L856 210L855 206L848 183L847 177L843 165L841 155L810 161L806 162L801 147L801 144L803 137L803 133L800 128L795 122L788 117L786 113L782 100L780 98L777 89L778 85L776 83L774 78L788 71L792 70L802 65L799 61L795 61L790 57L790 53L794 50L792 47L792 44L786 41Z",
+  "Scarborough Southwest": "M640 344L645 343L669 335L689 330L721 319L748 311L781 301L799 295L812 337L809 341L800 354L794 382L773 409L738 429L719 441L705 460L686 487L680 466L677 465L662 415L660 409L653 386L644 357Z",
+  "Spadina—Fort York": "M402 561L410 564L414 565L408 542L416 542L444 534L448 536L473 529L486 525L489 535L490 536L495 551L499 549L500 552L509 546L552 532L555 539L532 553L552 589L561 639L539 605L516 627L510 634L500 637L486 645L475 645L468 640L465 621L453 604L445 605L443 599L424 603L408 607L407 605L401 585L407 583L401 561Z",
+  "Toronto Centre": "M532 487L536 491L542 520L552 532L509 546L500 552L499 549L495 551L490 536L489 535L486 525L491 524L487 511L482 512L476 493L482 491L493 488L494 483L499 482L499 480L512 481L516 483L520 484L528 487Z",
+  "Toronto—Danforth": "M527 439L531 431L529 428L528 424L531 421L537 421L539 416L541 413L547 412L549 410L553 409L556 411L561 413L566 411L571 406L577 401L579 401L582 400L584 401L585 405L593 405L594 405L589 414L597 440L617 508L616 512L621 518L620 521L618 545L610 549L614 603L595 603L588 615L571 638L562 644L561 639L552 589L532 553L555 539L552 532L542 520L536 491L532 487L531 483L525 478L526 475L522 469L524 467L524 465L519 459L519 457L525 453L528 447L526 441Z",
+  "University—Rosedale": "M399 485L413 481L452 470L457 468L472 459L469 448L474 447L473 444L481 441L475 436L472 432L477 430L476 427L484 425L490 423L491 422L497 426L502 427L510 434L518 424L525 426L527 429L527 432L524 438L527 439L526 441L528 447L525 453L519 457L519 459L524 465L524 467L522 469L526 475L525 478L531 483L532 487L528 487L520 484L516 483L512 481L499 480L499 482L494 483L493 488L482 491L476 493L482 512L487 511L491 524L486 525L473 529L448 536L444 534L416 542L407 510Z",
+  "Willowdale": "M368 166L417 151L434 146L462 137L465 151L468 169L470 186L478 234L480 242L466 247L457 252L439 268L433 273L428 273L426 272L424 276L421 278L417 279L412 278L410 273L401 266L401 263L398 258L391 258L388 254L383 253L383 249L379 247L376 231L366 177L369 171Z",
+  "York Centre": "M276 194L288 190L322 179L335 176L368 166L369 171L366 177L376 231L379 247L383 249L383 253L388 254L391 258L398 258L401 263L401 266L410 273L412 278L417 279L421 278L424 276L426 272L428 273L433 273L426 280L422 287L417 292L404 303L379 323L372 327L317 344L282 355L261 361L250 362L245 332L242 314L240 305L245 305L271 297L269 295L269 288L261 284L256 280L259 279L270 276L275 272L281 269L285 273L287 272L282 239L275 204L276 198Z",
+  "York South—Weston": "M193 375L214 368L218 367L250 362L261 361L282 355L317 344L324 395L330 425L332 430L335 438L339 453L327 457L329 460L321 462L323 470L341 495L315 495L298 496L253 500L250 501L245 504L242 507L241 504L240 497L244 492L241 479L243 475L248 471L251 464L254 460L253 455L248 455L246 453L243 442L241 439L240 430L241 425L241 421L242 417L241 416L234 417L231 417L227 415L225 410L216 405L210 402L209 399L205 396L203 396L198 397L197 396L198 392L197 388L191 385L190 383L191 379Z",
+  "Humber River—Black Creek": "M112 243L123 239L143 233L199 218L221 211L224 210L233 208L276 194L276 198L275 204L282 239L287 272L285 273L281 269L275 272L270 276L259 279L256 280L261 284L269 288L269 295L271 297L245 305L240 305L242 314L245 332L250 362L218 367L214 368L193 375L193 371L188 369L187 365L183 364L181 362L183 355L188 350L186 342L188 340L192 339L191 334L192 326L190 324L190 328L187 331L182 330L180 328L181 324L178 326L176 326L171 321L169 321L169 317L171 315L169 312L173 306L176 304L177 301L174 299L171 299L170 294L166 293L164 294L157 296L157 300L154 300L154 297L151 297L146 296L147 293L142 289L126 285L125 283L128 283L130 280L126 280L126 277L117 277L112 273L107 271L107 267L105 266L105 263L103 259L106 258L105 255L111 254L111 251L114 249L117 245L114 245Z",
+  "Scarborough Centre—Don Valley East": "M622 228L630 226L693 206L713 200L731 195L733 201L737 213L738 221L749 259L749 263L768 257L768 260L781 301L748 311L721 319L689 330L669 335L645 343L640 344L644 357L607 368L606 371L607 373L604 376L607 376L610 379L606 382L601 382L598 384L597 387L592 388L587 393L583 395L582 400L579 401L581 391L581 387L580 383L573 386L571 382L569 378L569 374L567 375L564 374L560 369L556 369L556 367L552 366L550 367L546 368L545 366L550 364L550 359L552 347L550 340L546 335L540 326L537 308L531 270L528 248L527 238L526 234L549 233L590 229L608 229Z",
+};
+</script>
+</body>
+</html>
